@@ -2,61 +2,89 @@
 {% load custom_filters %}
 {% load humanize %}
 
-{% block title %}{{ title }}{% endblock %}
+{% block title %}{{ title }} | POS System{% endblock %}
+{% block body_class %}focus-page{% endblock %}
+
+{% block extra_css %}
+{% include 'posapp/partials/admin_page_styles.html' %}
+<style>
+    .delivery-report-table-wrap.focus-table-wrap table {
+        min-width: 760px;
+    }
+</style>
+{% endblock %}
 
 {% block content %}
-<div class="container-fluid">
-    <div class="d-sm-flex align-items-center justify-content-between mb-4">
-        <h1 class="h3 mb-0 text-gray-800">{{ title }}</h1>
-        <div>
-            <a href="{% url 'reports_dashboard' %}" class="btn btn-sm btn-secondary">
-                <i class="fas fa-arrow-left"></i> Back to Reports
+<div class="container-fluid admin-page">
+    <div class="focus-toolbar">
+        <div class="focus-toolbar-left">
+            <button type="button" class="focus-menu-btn" id="focusMenuToggle" title="Menu">
+                <i class="fas fa-bars"></i>
+            </button>
+            <div>
+                <h1><i class="fas fa-motorcycle me-2"></i>{{ title }}</h1>
+                <p>Delivery orders and rider performance for the selected period</p>
+            </div>
+        </div>
+        <div class="focus-toolbar-actions">
+            <a href="{% url 'reports_dashboard' %}" class="btn btn-light">
+                <i class="fas fa-arrow-left me-1"></i> Reports
             </a>
         </div>
     </div>
 
-    <!-- Filter Card -->
-    <div class="card shadow mb-4">
-        <div class="card-header py-3">
-            <h6 class="m-0 font-weight-bold text-primary">Filter Delivery Report</h6>
-        </div>
-        <div class="card-body">
-            <form method="get" class="row g-3 align-items-end">
-                <div class="col-md-4 mb-3">
+    <div class="admin-panel">
+        <form method="get" class="admin-filters mb-0">
+            <div class="row g-3 align-items-end">
+                <div class="col-md-4">
                     <label for="delivery_person" class="form-label">Delivery Staff</label>
-                    <select class="form-select form-control" id="delivery_person" name="delivery_person" required>
-                        <option value="">Select Delivery Person</option>
+                    <select class="form-select" id="delivery_person" name="delivery_person" required>
+                        <option value="">Select delivery person</option>
                         {% for dp in delivery_persons %}
-                            <option value="{{ dp.id }}" {% if selected_person_id|add:"0" == dp.id %}selected{% endif %}>{{ dp.name }}</option>
+                        <option value="{{ dp.id }}" {% if selected_person_id|add:"0" == dp.id %}selected{% endif %}>{{ dp.name }}</option>
                         {% endfor %}
                     </select>
                 </div>
-                
-                <div class="col-md-3 mb-3">
+                <div class="col-md-3">
                     <label for="start_date" class="form-label">Start Date</label>
                     <input type="date" class="form-control" id="start_date" name="start_date" value="{{ start_date|default:'' }}">
                 </div>
-                
-                <div class="col-md-3 mb-3">
+                <div class="col-md-3">
                     <label for="end_date" class="form-label">End Date</label>
                     <input type="date" class="form-control" id="end_date" name="end_date" value="{{ end_date|default:'' }}">
                 </div>
-                
-                <div class="col-md-2 mb-3">
-                    <button type="submit" class="btn btn-primary w-100">Generate</button>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary w-100" style="min-height: 42px; border-radius: 10px; font-weight: 600;">
+                        <i class="fas fa-search me-1"></i> Generate
+                    </button>
                 </div>
-            </form>
-        </div>
+            </div>
+        </form>
     </div>
 
     {% if delivery_person and orders != None %}
-    <div class="card shadow mb-4">
-        <div class="card-header py-3">
-            <h6 class="m-0 font-weight-bold text-primary">Results for {{ delivery_person.name }}</h6>
+    <div class="admin-stats">
+        <div class="admin-stat-card primary">
+            <i class="fas fa-user stat-icon"></i>
+            <div class="stat-label">Delivery Staff</div>
+            <div class="stat-value" style="font-size:1.1rem;">{{ delivery_person.name }}</div>
         </div>
-        <div class="card-body">
-            <div class="table-responsive">
-                <table class="table table-bordered table-striped">
+        <div class="admin-stat-card success">
+            <i class="fas fa-clipboard-list stat-icon"></i>
+            <div class="stat-label">Orders Found</div>
+            <div class="stat-value">{{ orders|length }}</div>
+        </div>
+    </div>
+
+    <div class="admin-panel">
+        <div class="admin-panel-header">
+            <h2><i class="fas fa-list me-2 text-primary"></i>Delivery Orders</h2>
+            <span class="text-muted small">{{ delivery_person.name }}</span>
+        </div>
+        <div class="admin-panel-body">
+            {% if orders %}
+            <div class="focus-table-wrap delivery-report-table-wrap">
+                <table class="admin-table">
                     <thead>
                         <tr>
                             <th>Order No</th>
@@ -69,28 +97,31 @@
                     <tbody>
                         {% for order in orders %}
                         <tr>
-                            <td>#{{ order.order_number }}</td>
+                            <td><strong>#{{ order.order_number }}</strong></td>
                             <td>{{ order.created_at|pkt_datetime }}</td>
-                            <td>{{ order.customer_name|default:"-" }}</td>
+                            <td>{{ order.customer_name|default:"—" }}</td>
                             <td>
                                 {% if order.order_status == 'Completed' %}
-                                    <span class="badge bg-success">Completed</span>
+                                <span class="admin-status-badge success">Completed</span>
                                 {% elif order.order_status == 'Pending' %}
-                                    <span class="badge bg-warning text-dark">Pending</span>
+                                <span class="admin-status-badge warning">Pending</span>
                                 {% else %}
-                                    <span class="badge bg-secondary">{{ order.order_status }}</span>
+                                <span class="admin-status-badge muted">{{ order.order_status }}</span>
                                 {% endif %}
                             </td>
                             <td>{{ currency_symbol }}{{ order.total_amount|floatformat:2|intcomma }}</td>
-                        </tr>
-                        {% empty %}
-                        <tr>
-                            <td colspan="5" class="text-center">No orders found for this period.</td>
                         </tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
+            {% else %}
+            <div class="admin-empty">
+                <i class="fas fa-inbox"></i>
+                <strong>No orders found for this period</strong>
+                <div class="mt-1">Try a different date range or delivery person.</div>
+            </div>
+            {% endif %}
         </div>
     </div>
     {% endif %}

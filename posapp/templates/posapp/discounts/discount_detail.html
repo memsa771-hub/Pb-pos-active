@@ -2,148 +2,190 @@
 {% load custom_filters %}
 
 {% block title %}{{ discount.name }} - Discount Detail{% endblock %}
+{% block body_class %}focus-page{% endblock %}
+
+{% block extra_css %}
+{% include 'posapp/partials/admin_page_styles.html' %}
+<style>
+    .discount-code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 0.9rem;
+        font-weight: 600;
+        color: #2b6cb0;
+        background: #ebf8ff;
+        border: 1px solid #bee3f8;
+        border-radius: 6px;
+        padding: 0.2rem 0.55rem;
+        display: inline-block;
+    }
+
+    .discount-detail-table-wrap.focus-table-wrap table {
+        min-width: 680px;
+    }
+</style>
+{% endblock %}
 
 {% block content %}
-<div class="container-fluid">
-    <div class="card shadow mb-4">
-        <div class="card-header py-3 d-flex justify-content-between align-items-center">
-            <h6 class="m-0 font-weight-bold text-primary">Discount Details</h6>
+<div class="container-fluid admin-page">
+    <div class="focus-toolbar">
+        <div class="focus-toolbar-left">
+            <button type="button" class="focus-menu-btn" id="focusMenuToggle" title="Menu">
+                <i class="fas fa-bars"></i>
+            </button>
             <div>
-                <a href="{% url 'discount_list' %}" class="btn btn-secondary btn-sm">
-                    <i class="fas fa-arrow-left me-1"></i> Back to Discounts
-                </a>
-                <a href="{% url 'discount_edit' discount.id %}" class="btn btn-primary btn-sm">
-                    <i class="fas fa-edit me-1"></i> Edit
-                </a>
-                <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#deleteDiscountModal">
-                    <i class="fas fa-trash me-1"></i> Delete
-                </button>
+                <h1><i class="fas fa-percent me-2"></i>{{ discount.name }}</h1>
+                <p>Discount details and recent usage</p>
             </div>
         </div>
-        <div class="card-body">
-            {% if messages %}
-                {% for message in messages %}
-                    <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
-                        {{ message }}
-                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                    </div>
-                {% endfor %}
-            {% endif %}
-            
-            <div class="row">
-                <!-- Discount Information -->
-                <div class="col-md-6">
-                    <div class="card mb-4">
-                        <div class="card-header py-3">
-                            <h6 class="m-0 font-weight-bold text-primary">Discount Information</h6>
-                        </div>
-                        <div class="card-body">
-                            <table class="table table-borderless">
-                                <tbody>
-                                    <tr>
-                                        <th style="width: 40%">Name:</th>
-                                        <td>{{ discount.name }}</td>
-                                    </tr>
-                                    <tr>
-                                        <th>Code:</th>
-                                        <td><code>{{ discount.code }}</code></td>
-                                    </tr>
-                                    <tr>
-                                        <th>Type:</th>
-                                        <td>{{ discount.type }}</td>
-                                    </tr>
-                                    <tr>
-                                        <th>Value:</th>
-                                        <td>
-                                            {% if discount.type == 'Percentage' %}
-                                                {{ discount.value }}%
-                                            {% else %}
-                                                {{ currency_symbol }}{{ discount.value }}
-                                            {% endif %}
-                                        </td>
-                                    </tr>
-                                    <tr>
-                                        <th>Status:</th>
-                                        <td>
-                                            {% if discount.is_active %}
-                                                <span class="badge bg-success">Active</span>
-                                            {% else %}
-                                                <span class="badge bg-danger">Inactive</span>
-                                            {% endif %}
-                                        </td>
-                                    </tr>
-                                    <tr>
-                                        <th>Valid From:</th>
-                                        <td>{{ discount.start_date|default:"Not specified" }}</td>
-                                    </tr>
-                                    <tr>
-                                        <th>Valid Until:</th>
-                                        <td>{{ discount.end_date|default:"Not specified" }}</td>
-                                    </tr>
-                                    <tr>
-                                        <th>Created:</th>
-                                        <td>{{ discount.created_at|pkt_datetime_short }}</td>
-                                    </tr>
-                                    <tr>
-                                        <th>Last Updated:</th>
-                                        <td>{{ discount.updated_at|pkt_datetime_short }}</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-                
-                <!-- Usage Information -->
-                <div class="col-md-6">
-                    <div class="card mb-4">
-                        <div class="card-header py-3">
-                            <h6 class="m-0 font-weight-bold text-primary">Recent Orders Using This Discount</h6>
-                        </div>
-                        <div class="card-body">
-                            {% if orders %}
-                                <div class="table-responsive">
-                                    <table class="table table-bordered">
-                                        <thead>
-                                            <tr>
-                                                <th>Order #</th>
-                                                <th>Date</th>
-                                                <th>Customer</th>
-                                                <th>Total</th>
-                                                <th>Actions</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {% for order in orders %}
-                                                <tr>
-                                                    <td>{{ order.reference_number }}</td>
-                                                    <td>{{ order.created_at|pkt_date }}</td>
-                                                    <td>{{ order.customer_name|default:"--" }}</td>
-                                                    <td>{{ currency_symbol }}{{ order.total_amount }}</td>
-                                                    <td>
-                                                        <a href="{% url 'order_detail' order.id %}" class="btn btn-sm btn-info">
-                                                            <i class="fas fa-eye"></i>
-                                                        </a>
-                                                    </td>
-                                                </tr>
-                                            {% endfor %}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            {% else %}
-                                <div class="text-center py-3">
-                                    <p class="text-muted mb-0">No orders have used this discount yet.</p>
-                                </div>
-                            {% endif %}
-                        </div>
-                    </div>
+        <div class="focus-toolbar-actions">
+            <a href="{% url 'discount_list' %}" class="btn btn-outline-light">
+                <i class="fas fa-arrow-left me-1"></i> Discounts
+            </a>
+            <a href="{% url 'discount_edit' discount.id %}" class="btn btn-light">
+                <i class="fas fa-edit me-1"></i> Edit
+            </a>
+            <button type="button" class="btn btn-outline-light" data-bs-toggle="modal" data-bs-target="#deleteDiscountModal">
+                <i class="fas fa-trash me-1"></i> Delete
+            </button>
+        </div>
+    </div>
+
+    {% if messages %}
+        {% for message in messages %}
+        <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+        {% endfor %}
+    {% endif %}
+
+    <div class="admin-stats">
+        <div class="admin-stat-card primary">
+            <i class="fas fa-tag stat-icon"></i>
+            <div class="stat-label">Discount Value</div>
+            <div class="stat-value" style="font-size:1.2rem;">
+                {% if discount.type == 'Percentage' %}
+                {{ discount.value }}%
+                {% else %}
+                {{ currency_symbol }}{{ discount.value }}
+                {% endif %}
+            </div>
+        </div>
+        <div class="admin-stat-card {% if discount.is_active %}success{% else %}danger{% endif %}">
+            <i class="fas fa-circle stat-icon"></i>
+            <div class="stat-label">Status</div>
+            <div class="stat-value" style="font-size:1rem;">
+                {% if discount.is_active %}Active{% else %}Inactive{% endif %}
+            </div>
+        </div>
+        <div class="admin-stat-card info">
+            <i class="fas fa-receipt stat-icon"></i>
+            <div class="stat-label">Orders Used</div>
+            <div class="stat-value">{{ orders|length }}</div>
+        </div>
+    </div>
+
+    <div class="admin-panel">
+        <div class="admin-panel-header">
+            <h2>Discount Information</h2>
+        </div>
+        <div class="admin-detail-grid">
+            <div class="admin-detail-item">
+                <div class="label">Name</div>
+                <div class="value">{{ discount.name }}</div>
+            </div>
+            <div class="admin-detail-item">
+                <div class="label">Code</div>
+                <div class="value"><span class="discount-code">{{ discount.code }}</span></div>
+            </div>
+            <div class="admin-detail-item">
+                <div class="label">Type</div>
+                <div class="value">{{ discount.type }}</div>
+            </div>
+            <div class="admin-detail-item">
+                <div class="label">Value</div>
+                <div class="value">
+                    {% if discount.type == 'Percentage' %}
+                    {{ discount.value }}%
+                    {% else %}
+                    {{ currency_symbol }}{{ discount.value }}
+                    {% endif %}
                 </div>
             </div>
+            <div class="admin-detail-item">
+                <div class="label">Status</div>
+                <div class="value">
+                    {% if discount.is_active %}
+                    <span class="admin-status-badge success">Active</span>
+                    {% else %}
+                    <span class="admin-status-badge danger">Inactive</span>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="admin-detail-item">
+                <div class="label">Valid From</div>
+                <div class="value">{{ discount.start_date|default:"Not specified" }}</div>
+            </div>
+            <div class="admin-detail-item">
+                <div class="label">Valid Until</div>
+                <div class="value">{{ discount.end_date|default:"Not specified" }}</div>
+            </div>
+            <div class="admin-detail-item">
+                <div class="label">Created</div>
+                <div class="value">{{ discount.created_at|pkt_datetime_short }}</div>
+            </div>
+            <div class="admin-detail-item">
+                <div class="label">Last Updated</div>
+                <div class="value">{{ discount.updated_at|pkt_datetime_short }}</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="admin-panel">
+        <div class="admin-panel-header">
+            <h2><i class="fas fa-shopping-cart me-2 text-primary"></i>Recent Orders Using This Discount</h2>
+            <span class="text-muted small">{{ orders|length }} order{{ orders|length|pluralize }}</span>
+        </div>
+        <div class="admin-panel-body">
+            {% if orders %}
+            <div class="focus-table-wrap discount-detail-table-wrap">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>Order #</th>
+                            <th>Date</th>
+                            <th>Customer</th>
+                            <th>Total</th>
+                            <th class="actions-col">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for order in orders %}
+                        <tr>
+                            <td><strong>{{ order.reference_number }}</strong></td>
+                            <td>{{ order.created_at|pkt_date }}</td>
+                            <td>{{ order.customer_name|default:"—" }}</td>
+                            <td>{{ currency_symbol }}{{ order.total_amount }}</td>
+                            <td class="actions-col">
+                                <a href="{% url 'order_detail' order.id %}" class="btn btn-sm btn-outline-primary">
+                                    <i class="fas fa-eye"></i>
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="admin-empty">
+                <i class="fas fa-inbox"></i>
+                <strong>No orders have used this discount yet</strong>
+            </div>
+            {% endif %}
         </div>
     </div>
 </div>
 
-<!-- Delete Discount Modal -->
 <div class="modal fade" id="deleteDiscountModal" tabindex="-1" aria-labelledby="deleteDiscountModalLabel" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content">
@@ -154,8 +196,9 @@
             <div class="modal-body">
                 Are you sure you want to delete the discount <strong>{{ discount.name }}</strong>?
                 {% if orders %}
-                <div class="alert alert-warning mt-3">
-                    <i class="fas fa-exclamation-triangle me-2"></i> This discount has been used in orders. Deleting it may affect order history.
+                <div class="alert alert-warning mt-3 mb-0">
+                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    This discount has been used in orders. Deleting it may affect order history.
                 </div>
                 {% endif %}
             </div>
@@ -169,4 +212,4 @@
         </div>
     </div>
 </div>
-{% endblock %} 
+{% endblock %}

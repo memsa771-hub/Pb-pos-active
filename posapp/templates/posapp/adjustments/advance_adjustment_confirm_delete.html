@@ -2,76 +2,127 @@
 {% load custom_filters %}
 
 {% block title %}Delete Advance Adjustment | POS System{% endblock %}
+{% block body_class %}focus-page{% endblock %}
+
+{% block extra_css %}
+{% include 'posapp/partials/admin_page_styles.html' %}
+<style>
+    .delete-banner {
+        background: #fff5f5;
+        border: 1px solid #feb2b2;
+        color: #742a2a;
+        border-radius: 12px;
+        padding: 1rem 1.15rem;
+        margin-bottom: 1rem;
+    }
+
+    .delete-banner.warning {
+        background: #fffaf0;
+        border-color: #fbd38d;
+        color: #744210;
+    }
+
+    .delete-banner h3 {
+        font-size: 1rem;
+        font-weight: 700;
+        margin: 0 0 0.35rem;
+    }
+
+    .delete-banner p {
+        margin: 0;
+        font-size: 0.92rem;
+    }
+
+    .delete-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        justify-content: flex-end;
+        padding: 1rem 1.25rem;
+        border-top: 1px solid #edf2f7;
+        background: #f8fafc;
+    }
+</style>
+{% endblock %}
 
 {% block content %}
-<div class="container-fluid">
-    <div class="d-sm-flex align-items-center justify-content-between mb-4">
-        <h1 class="h3 mb-0 text-gray-800">Delete Advance Adjustment</h1>
-        <a href="{% url 'advance_adjustment_list' %}" class="d-none d-sm-inline-block btn btn-secondary shadow-sm">
-            <i class="fas fa-arrow-left fa-sm text-white-50"></i> Back to List
-        </a>
-    </div>
-
-    <div class="row">
-        <div class="col-md-8 mx-auto">
-            <div class="card shadow mb-4">
-                <div class="card-header py-3">
-                    <h6 class="m-0 font-weight-bold text-danger">Confirm Deletion</h6>
-                </div>
-                <div class="card-body">
-                    {% if cannot_delete %}
-                    <div class="alert alert-warning">
-                        <p><i class="fas fa-exclamation-triangle mr-2"></i> <strong>Cannot Delete This Adjustment</strong></p>
-                        <p>This advance adjustment was created before the last end day operation on <strong>{{ last_end_day.end_date|pkt_date }} at {{ last_end_day.end_date|time:"g:i A" }}</strong>.</p>
-                        <p>Adjustments from closed days cannot be deleted to maintain accounting integrity.</p>
-                        {% if advance_adjustment %}
-                        <hr>
-                        <p><strong>Name:</strong> {{ advance_adjustment.name }}</p>
-                        <p><strong>Amount:</strong> {{ advance_adjustment.amount }}</p>
-                        <p><strong>Date:</strong> {{ advance_adjustment.date|pkt_date }}</p>
-                        <p class="mb-0"><strong>Created:</strong> {{ advance_adjustment.created_at|pkt_date }}</p>
-                        {% endif %}
-                    </div>
-                    
-                    <div class="text-center mt-4">
-                        <a href="{% url 'advance_adjustment_list' %}" class="btn btn-secondary px-5">
-                            <i class="fas fa-arrow-left mr-1"></i> Back to List
-                        </a>
-                    </div>
-                    {% else %}
-                    <div class="alert alert-danger">
-                        <p><i class="fas fa-exclamation-triangle mr-2"></i> Are you sure you want to delete this advance adjustment?</p>
-                        {% if advance_adjustment %}
-                        <p><strong>Name:</strong> {{ advance_adjustment.name }}</p>
-                        <p><strong>Amount:</strong> {{ advance_adjustment.amount }}</p>
-                        <p><strong>Date:</strong> {{ advance_adjustment.date|pkt_date }}</p>
-                        <p class="mb-0"><strong>Created:</strong> {{ advance_adjustment.created_at|pkt_date }}</p>
-                        {% else %}
-                        <p>The requested advance adjustment could not be found.</p>
-                        {% endif %}
-                    </div>
-                    
-                    <form method="post">
-                        {% csrf_token %}
-                        <div class="text-center mt-4">
-                            <button type="submit" class="btn btn-danger px-5">
-                                <i class="fas fa-trash mr-1"></i> Confirm Delete
-                            </button>
-                            {% if advance_adjustment %}
-                            <a href="{% url 'advance_adjustment_list' %}" class="btn btn-secondary px-5 ml-2">
-                                <i class="fas fa-times mr-1"></i> Cancel
-                            </a>
-                            {% else %}
-                            <a href="{% url 'advance_adjustment_list' %}" class="btn btn-secondary px-5 ml-2">
-                                <i class="fas fa-times mr-1"></i> Back
-                            </a>
-                            {% endif %}
-                        </div>
-                    </form>
-                    {% endif %}
-                </div>
+<div class="container-fluid admin-page">
+    <div class="focus-toolbar">
+        <div class="focus-toolbar-left">
+            <button type="button" class="focus-menu-btn" id="focusMenuToggle" title="Menu">
+                <i class="fas fa-bars"></i>
+            </button>
+            <div>
+                <h1><i class="fas fa-trash me-2"></i>Delete Advance Adjustment</h1>
+                <p>{% if advance_adjustment %}{{ advance_adjustment.name }}{% else %}Confirm deletion{% endif %}</p>
             </div>
         </div>
+        <div class="focus-toolbar-actions">
+            <a href="{% url 'advance_adjustment_list' %}" class="btn btn-outline-light">
+                <i class="fas fa-arrow-left me-1"></i> Advance Adjustments
+            </a>
+        </div>
+    </div>
+
+    {% if cannot_delete %}
+    <div class="delete-banner warning">
+        <h3><i class="fas fa-lock me-2"></i>Cannot delete this adjustment</h3>
+        <p>
+            This advance adjustment was created before the last end day on
+            <strong>{{ last_end_day.end_date|pkt_datetime }}</strong>.
+            Adjustments from closed days cannot be deleted.
+        </p>
+    </div>
+    {% else %}
+    <div class="delete-banner">
+        <h3><i class="fas fa-exclamation-triangle me-2"></i>This action cannot be undone</h3>
+        <p>Are you sure you want to delete this advance adjustment?</p>
+    </div>
+    {% endif %}
+
+    <div class="admin-panel admin-form-panel">
+        <div class="admin-panel-header">
+            <h2>Advance Adjustment Details</h2>
+        </div>
+        {% if advance_adjustment %}
+        <div class="admin-detail-grid">
+            <div class="admin-detail-item">
+                <div class="label">Name</div>
+                <div class="value">{{ advance_adjustment.name }}</div>
+            </div>
+            <div class="admin-detail-item">
+                <div class="label">Amount</div>
+                <div class="value">{{ advance_adjustment.amount }}</div>
+            </div>
+            <div class="admin-detail-item">
+                <div class="label">Date</div>
+                <div class="value">{{ advance_adjustment.date|pkt_date }}</div>
+            </div>
+            <div class="admin-detail-item">
+                <div class="label">Created</div>
+                <div class="value">{{ advance_adjustment.created_at|pkt_datetime }}</div>
+            </div>
+        </div>
+        {% else %}
+        <div class="admin-panel-body">
+            <div class="admin-empty">
+                <i class="fas fa-inbox"></i>
+                <strong>The requested advance adjustment could not be found</strong>
+            </div>
+        </div>
+        {% endif %}
+
+        <form method="post">
+            {% csrf_token %}
+            <div class="delete-actions">
+                <a href="{% url 'advance_adjustment_list' %}" class="btn btn-outline-secondary">Cancel</a>
+                {% if not cannot_delete and advance_adjustment %}
+                <button type="submit" class="btn btn-danger">
+                    <i class="fas fa-trash me-1"></i> Confirm Delete
+                </button>
+                {% endif %}
+            </div>
+        </form>
     </div>
 </div>
-{% endblock %} 
+{% endblock %}

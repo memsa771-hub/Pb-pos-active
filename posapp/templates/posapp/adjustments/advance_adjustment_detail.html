@@ -2,82 +2,86 @@
 {% load custom_filters %}
 
 {% block title %}Advance Adjustment Details | POS System{% endblock %}
+{% block body_class %}focus-page{% endblock %}
+
+{% block extra_css %}
+{% include 'posapp/partials/admin_page_styles.html' %}
+{% endblock %}
 
 {% block content %}
-<div class="container-fluid">
-    <div class="d-sm-flex align-items-center justify-content-between mb-4">
-        <h1 class="h3 mb-0 text-gray-800">Advance Adjustment Details</h1>
-        <div>
-            <a href="{% url 'advance_adjustment_edit' advance_adjustment.pk %}" class="btn btn-primary shadow-sm">
-                <i class="fas fa-edit fa-sm text-white-50"></i> Edit
+<div class="container-fluid admin-page">
+    <div class="focus-toolbar">
+        <div class="focus-toolbar-left">
+            <button type="button" class="focus-menu-btn" id="focusMenuToggle" title="Menu">
+                <i class="fas fa-bars"></i>
+            </button>
+            <div>
+                <h1><i class="fas fa-money-bill-wave me-2"></i>Advance Adjustment</h1>
+                <p>{{ advance_adjustment.name }}</p>
+            </div>
+        </div>
+        <div class="focus-toolbar-actions">
+            <a href="{% url 'advance_adjustment_edit' advance_adjustment.pk %}" class="btn btn-light">
+                <i class="fas fa-edit me-1"></i> Edit
             </a>
-            <a href="{% url 'advance_adjustment_list' %}" class="btn btn-secondary shadow-sm ml-2">
-                <i class="fas fa-arrow-left fa-sm text-white-50"></i> Back to List
+            <a href="{% url 'advance_adjustment_list' %}" class="btn btn-outline-light">
+                <i class="fas fa-arrow-left me-1"></i> Advance Adjustments
             </a>
         </div>
     </div>
 
-    <div class="row">
-        <div class="col-lg-8 col-md-10 mx-auto">
-            <div class="card shadow mb-4">
-                <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
-                    <h6 class="m-0 font-weight-bold">Advance Adjustment Information</h6>
-                    <div>
-                        <a href="{% url 'advance_adjustment_edit' advance_adjustment.pk %}" class="btn btn-primary btn-sm">
-                            <i class="fas fa-edit mr-1"></i> Edit
-                        </a>
-                        {% if request.user.is_superuser or request.user.profile.role.name == 'Admin' %}
-                            {% load adjustment_tags %}
-                            {% if advance_adjustment|can_delete_adjustment %}
-                            <a href="{% url 'advance_adjustment_delete' advance_adjustment.pk %}" class="btn btn-danger btn-sm ml-2">
-                                <i class="fas fa-trash mr-1"></i> Delete
-                            </a>
-                            {% else %}
-                            <span class="btn btn-secondary btn-sm ml-2 disabled" title="Cannot delete - part of closed day">
-                                <i class="fas fa-lock mr-1"></i> Locked
-                            </span>
-                            {% endif %}
-                        {% endif %}
-                    </div>
-                </div>
-                <div class="card-body">
-                    <div class="row mb-4">
-                        <div class="col-md-6">
-                            <p class="mb-1 text-sm text-muted">Name</p>
-                            <h5>{{ advance_adjustment.name }}</h5>
-                        </div>
-                        <div class="col-md-3">
-                            <p class="mb-1 text-sm text-muted">Amount</p>
-                            <h5>{{ advance_adjustment.amount }}</h5>
-                        </div>
-                        <div class="col-md-3">
-                            <p class="mb-1 text-sm text-muted">Date</p>
-                            <h5>{{ advance_adjustment.date|pkt_date }}</h5>
-                        </div>
-                    </div>
+    <div class="admin-stats">
+        <div class="admin-stat-card primary">
+            <i class="fas fa-tag stat-icon"></i>
+            <div class="stat-label">Name</div>
+            <div class="stat-value" style="font-size:1rem;">{{ advance_adjustment.name }}</div>
+        </div>
+        <div class="admin-stat-card success">
+            <i class="fas fa-coins stat-icon"></i>
+            <div class="stat-label">Amount</div>
+            <div class="stat-value">{{ advance_adjustment.amount }}</div>
+        </div>
+        <div class="admin-stat-card info">
+            <i class="fas fa-calendar-day stat-icon"></i>
+            <div class="stat-label">Date</div>
+            <div class="stat-value" style="font-size:1rem;">{{ advance_adjustment.date|pkt_date }}</div>
+        </div>
+    </div>
 
-                    {% if advance_adjustment.notes %}
-                    <div class="row mb-4">
-                        <div class="col-12">
-                            <p class="mb-1 text-sm text-muted">Notes</p>
-                            <p>{{ advance_adjustment.notes }}</p>
-                        </div>
-                    </div>
+    <div class="admin-panel">
+        <div class="admin-panel-header">
+            <h2>Adjustment Information</h2>
+            <div class="d-flex gap-2">
+                {% if request.user.is_superuser or request.user.profile.role.name == 'Admin' %}
+                    {% load adjustment_tags %}
+                    {% if advance_adjustment|can_delete_adjustment %}
+                    <a href="{% url 'advance_adjustment_delete' advance_adjustment.pk %}" class="btn btn-sm btn-outline-danger">
+                        <i class="fas fa-trash me-1"></i> Delete
+                    </a>
+                    {% else %}
+                    <span class="admin-status-badge muted" title="Cannot delete - part of closed day">
+                        <i class="fas fa-lock me-1"></i> Locked
+                    </span>
                     {% endif %}
-
-                    <div class="row">
-                        <div class="col-md-6">
-                            <p class="mb-1 text-sm text-muted">Created By</p>
-                            <p>{{ advance_adjustment.created_by.username }}</p>
-                        </div>
-                        <div class="col-md-6">
-                            <p class="mb-1 text-sm text-muted">Created At</p>
-                            <p>{{ advance_adjustment.created_at|date:"F d, Y - H:i" }}</p>
-                        </div>
-                    </div>
-                </div>
+                {% endif %}
             </div>
+        </div>
+        <div class="admin-detail-grid">
+            <div class="admin-detail-item">
+                <div class="label">Created By</div>
+                <div class="value">{{ advance_adjustment.created_by.username }}</div>
+            </div>
+            <div class="admin-detail-item">
+                <div class="label">Created At</div>
+                <div class="value">{{ advance_adjustment.created_at|pkt_datetime }}</div>
+            </div>
+            {% if advance_adjustment.notes %}
+            <div class="admin-detail-item" style="grid-column: 1 / -1;">
+                <div class="label">Notes</div>
+                <div class="value">{{ advance_adjustment.notes }}</div>
+            </div>
+            {% endif %}
         </div>
     </div>
 </div>
-{% endblock %} 
+{% endblock %}
