@@ -1,7 +1,32 @@
-from datetime import datetime
+from datetime import date, datetime, time
 from urllib.parse import unquote_plus
 
 from django.utils import timezone
+
+
+def date_to_local_start(value):
+    """Start of a calendar day in the business timezone (aware datetime)."""
+    if isinstance(value, datetime):
+        value = timezone.localtime(value).date()
+    return timezone.make_aware(
+        datetime.combine(value, time.min),
+        timezone.get_current_timezone(),
+    )
+
+
+def date_to_local_end(value):
+    """End of a calendar day in the business timezone (aware datetime)."""
+    if isinstance(value, datetime):
+        value = timezone.localtime(value).date()
+    return timezone.make_aware(
+        datetime.combine(value, time.max),
+        timezone.get_current_timezone(),
+    )
+
+
+def local_date_range_bounds(start, end):
+    """Inclusive aware datetime range for a start/end calendar date pair."""
+    return date_to_local_start(start), date_to_local_end(end)
 
 
 def format_local_datetime_param(dt):

@@ -11,6 +11,8 @@ from ..models import DeliveryPerson, Order
 from ..forms import DeliveryPersonForm
 from ..decorators import management_required
 from ..permissions import is_admin, is_branch_manager
+from ..datetime_utils import parse_local_datetime_param, local_date_range_bounds, date_to_local_start, date_to_local_end
+from .reports_views import get_business_day_ranges
 
 @login_required
 @management_required
@@ -146,16 +148,13 @@ def delivery_person_detail(request, person_id):
         except ValueError:
             end_date = None
     
-    # Get orders for this delivery person
-    orders_filter = {'delivery_person': delivery_person}
-    
-    # Only apply date filters if dates are provided
+    # Get orders for this delivery person (datetime range — avoids broken MySQL __date lookups)
+    orders = Order.objects.filter(delivery_person=delivery_person, order_type='Delivery')
     if start_date:
-        orders_filter['created_at__date__gte'] = start_date
+        orders = orders.filter(created_at__gte=date_to_local_start(start_date))
     if end_date:
-        orders_filter['created_at__date__lte'] = end_date
-    
-    orders = Order.objects.filter(**orders_filter).order_by('-created_at')
+        orders = orders.filter(created_at__lte=date_to_local_end(end_date))
+    orders = orders.order_by('-created_at')
     
     # Calculate statistics
     total_orders = orders.count()
@@ -183,49 +182,69 @@ def delivery_person_detail(request, person_id):
 @management_required
 def delivery_report(request):
     """Generate delivery report for a specific date range and delivery person - Admin and Branch Manager can view"""
-    # Allow admin and branch manager to view delivery reports
     if not (is_admin(request.user) or is_branch_manager(request.user)):
         messages.error(request, "You don't have permission to view delivery reports.")
         return redirect('dashboard')
+
     delivery_person_id = request.GET.get('delivery_person')
-    start_date = request.GET.get('start_date')
-    end_date = request.GET.get('end_date')
-    
-    # Get all active delivery persons for the dropdown
+    start_date_param = request.GET.get('start_date')
+    end_date_param = request.GET.get('end_date')
+
     delivery_persons = DeliveryPerson.objects.filter(is_active=True).order_by('name')
-    
-    orders = None
+
+    today_local = timezone.localtime(timezone.now()).date()
+    if start_date_param:
+        try:
+            start_date = datetime.strptime(start_date_param, '%Y-%m-%d').date()
+        except ValueError:
+            start_date = None
+    else:
+        start_date = None
+
+    if end_date_param:
+        try:
+            end_date = datetime.strptime(end_date_param, '%Y-%m-%d').date()
+        except ValueError:
+            end_date = None
+    else:
+        end_date = None
+
+    if start_date and end_date:
+        range_start, range_end = local_date_range_bounds(start_date, end_date)
+    else:
+        range_start, range_end = get_business_day_ranges()['last_7_business_days']
+        start_date = timezone.localtime(range_start).date()
+        end_date = timezone.localtime(range_end).date()
+
     delivery_person = None
-    
+    orders = Order.objects.filter(
+        order_type='Delivery',
+        created_at__gte=range_start,
+        created_at__lte=range_end,
+    ).select_related('delivery_person').order_by('-created_at')
+
     if delivery_person_id:
         try:
             delivery_person = DeliveryPerson.objects.get(id=delivery_person_id)
-            
-            # Build order filter
-            orders_filter = {'delivery_person': delivery_person}
-            
-            if start_date:
-                start_date_obj = datetime.strptime(start_date, '%Y-%m-%d').date()
-                orders_filter['created_at__date__gte'] = start_date_obj
-                
-            if end_date:
-                end_date_obj = datetime.strptime(end_date, '%Y-%m-%d').date()
-                orders_filter['created_at__date__lte'] = end_date_obj
-            
-            # Get orders for the delivery person (with optional date range)
-            orders = Order.objects.filter(**orders_filter).order_by('-created_at')
-            
+            orders = orders.filter(delivery_person=delivery_person)
         except (DeliveryPerson.DoesNotExist, ValueError):
-            messages.error(request, 'Invalid delivery person or date range.')
-    
+            messages.error(request, 'Invalid delivery person selected.')
+            delivery_person = None
+
+    completed_orders = orders.filter(order_status='Completed')
+    total_amount = completed_orders.aggregate(Sum('total_amount'))['total_amount__sum'] or 0
+
     context = {
         'delivery_persons': delivery_persons,
-        'selected_person_id': delivery_person_id,
+        'selected_person_id': delivery_person_id or '',
         'delivery_person': delivery_person,
         'orders': orders,
-        'start_date': start_date,
-        'end_date': end_date,
-        'title': 'Delivery Report'
+        'order_count': orders.count(),
+        'completed_count': completed_orders.count(),
+        'total_amount': total_amount,
+        'start_date': start_date.strftime('%Y-%m-%d'),
+        'end_date': end_date.strftime('%Y-%m-%d'),
+        'title': 'Delivery Report',
     }
-    
+
     return render(request, 'posapp/reports/delivery_report.html', context) 

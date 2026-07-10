@@ -5,7 +5,7 @@ from django.db.models.functions import TruncDay, TruncWeek, TruncMonth, Coalesce
 from django.http import HttpResponse, JsonResponse
 from django.utils import timezone
 from django.contrib import messages
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, date
 from decimal import Decimal
 from io import BytesIO
 import csv
@@ -17,7 +17,7 @@ from ..decorators import management_required, admin_required
 from ..permissions import is_admin, is_branch_manager, can_access_management
 from ..models import Order, OrderItem, PosProduct, PosCategory, BusinessSettings, BillAdjustment, AdvanceAdjustment, BusinessLogo, Setting, EndDay
 from ..query_utils import SOLD_PRODUCT_NAME_EXPR
-from ..datetime_utils import format_local_datetime_param, parse_local_datetime_param
+from ..datetime_utils import format_local_datetime_param, parse_local_datetime_param, local_date_range_bounds, date_to_local_start, date_to_local_end
 
 import io
 from openpyxl import Workbook
@@ -37,6 +37,35 @@ except Exception as e:
 
 # Set up logger
 logger = logging.getLogger('posapp')
+
+
+def _group_sales_by_period(orders_qs, report_type):
+    """Aggregate order totals by day/week/month in the business timezone."""
+    from collections import defaultdict
+
+    buckets = defaultdict(lambda: {'total_sales': Decimal('0'), 'order_count': 0, 'sort_key': None, 'date': None})
+
+    for created_at, total_amount in orders_qs.values_list('created_at', 'total_amount'):
+        local_dt = timezone.localtime(created_at)
+        if report_type == 'daily':
+            period_key = local_dt.date()
+            period_date = date_to_local_start(period_key)
+        elif report_type == 'weekly':
+            iso = local_dt.isocalendar()
+            period_key = (iso.year, iso.week)
+            period_date = date_to_local_start(local_dt.date())
+        else:
+            period_key = (local_dt.year, local_dt.month)
+            period_date = date_to_local_start(local_dt.date().replace(day=1))
+
+        bucket = buckets[period_key]
+        bucket['total_sales'] += total_amount or Decimal('0')
+        bucket['order_count'] += 1
+        bucket['sort_key'] = period_date
+        bucket['date'] = period_date
+
+    return sorted(buckets.values(), key=lambda row: row['sort_key'])
+
 
 def get_business_day_ranges():
     """
@@ -205,70 +234,60 @@ def sales_report(request):
     custom_start = request.GET.get('start', '')
     custom_end = request.GET.get('end', '')
     
-    # Calculate date range based on selection
-    today = timezone.now().date()
-    
-    # For business day based ranges (7days and 30days), use End Day cycles
+    # Calculate date range based on selection (use aware datetimes — MySQL __date lookups fail without TZ tables)
+    today = timezone.now()
+    today_local = timezone.localtime(today).date()
+    range_start = None
+    range_end = today
+
     if date_range == '7days':
         business_ranges = get_business_day_ranges()
-        start_datetime, end_datetime = business_ranges['last_7_business_days']
-        start_date = start_datetime.date()
-        end_date = end_datetime.date()
+        range_start, range_end = business_ranges['last_7_business_days']
+        start_date = timezone.localtime(range_start).date()
+        end_date = timezone.localtime(range_end).date()
     elif date_range == '30days':
         business_ranges = get_business_day_ranges()
-        start_datetime, end_datetime = business_ranges['last_30_business_days']
-        start_date = start_datetime.date()
-        end_date = end_datetime.date()
+        range_start, range_end = business_ranges['last_30_business_days']
+        start_date = timezone.localtime(range_start).date()
+        end_date = timezone.localtime(range_end).date()
     elif date_range == 'this_month':
-        start_date = today.replace(day=1)
-        end_date = today
+        start_date = today_local.replace(day=1)
+        end_date = today_local
+        range_start, range_end = local_date_range_bounds(start_date, end_date)
     elif date_range == 'last_month':
-        last_month = today.month - 1 if today.month > 1 else 12
-        last_month_year = today.year if today.month > 1 else today.year - 1
-        start_date = datetime(last_month_year, last_month, 1).date()
+        last_month = today_local.month - 1 if today_local.month > 1 else 12
+        last_month_year = today_local.year if today_local.month > 1 else today_local.year - 1
+        start_date = date(last_month_year, last_month, 1)
         if last_month == 12:
-            end_date = datetime(last_month_year, last_month, 31).date()
+            end_date = date(last_month_year, last_month, 31)
         else:
-            end_date = datetime(last_month_year, last_month + 1, 1).date() - timedelta(days=1)
+            end_date = date(last_month_year, last_month + 1, 1) - timedelta(days=1)
+        range_start, range_end = local_date_range_bounds(start_date, end_date)
     elif date_range == 'this_year':
-        start_date = today.replace(month=1, day=1)
-        end_date = today
+        start_date = today_local.replace(month=1, day=1)
+        end_date = today_local
+        range_start, range_end = local_date_range_bounds(start_date, end_date)
     elif date_range == 'custom' and custom_start and custom_end:
         start_date = datetime.strptime(custom_start, '%Y-%m-%d').date()
         end_date = datetime.strptime(custom_end, '%Y-%m-%d').date()
+        range_start = parse_local_datetime_param(custom_start)
+        range_end = parse_local_datetime_param(custom_end, end_of_day_if_date_only=True)
     else:
-        # Default to last 7 business days
         business_ranges = get_business_day_ranges()
-        start_datetime, end_datetime = business_ranges['last_7_business_days']
-        start_date = start_datetime.date()
-        end_date = end_datetime.date()
-    
-    # Get sales data grouped by day/week/month
-    if report_type == 'daily':
-        truncate_date = TruncDay('created_at')
-    elif report_type == 'weekly':
-        truncate_date = TruncWeek('created_at')
-    else:  # monthly
-        truncate_date = TruncMonth('created_at')
+        range_start, range_end = business_ranges['last_7_business_days']
+        start_date = timezone.localtime(range_start).date()
+        end_date = timezone.localtime(range_end).date()
     
     # For branch managers, further limit by last end day if needed
-    base_filter = Q(created_at__date__gte=start_date, created_at__date__lte=end_date)
+    if not user_is_admin and last_end_day_time and last_end_day_time > range_start:
+        range_start = last_end_day_time
     
-    if not user_is_admin and last_end_day_time:
-        # Add condition for branch managers to only see data since last end day
-        base_filter &= Q(created_at__gte=last_end_day_time)
+    base_filter = Q(created_at__gte=range_start, created_at__lte=range_end)
     
-    # Get sales data excluding cancelled orders
-    sales_data = Order.objects.filter(
-        base_filter
-    ).exclude(
-        order_status='Cancelled'
-    ).annotate(
-        date=truncate_date
-    ).values('date').annotate(
-        total_sales=Sum('total_amount'),
-        order_count=Count('id')
-    ).order_by('date')
+    filtered_orders = Order.objects.filter(base_filter).exclude(order_status='Cancelled')
+    
+    # Group in Python — MySQL CONVERT_TZ fails when timezone tables are not loaded
+    sales_data = _group_sales_by_period(filtered_orders, report_type)
     
     # Top selling products (exclude orders that were cancelled)
     top_products = OrderItem.objects.filter(

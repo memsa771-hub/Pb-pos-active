@@ -38,8 +38,8 @@
             <div class="row g-3 align-items-end">
                 <div class="col-md-4">
                     <label for="delivery_person" class="form-label">Delivery Staff</label>
-                    <select class="form-select" id="delivery_person" name="delivery_person" required>
-                        <option value="">Select delivery person</option>
+                    <select class="form-select" id="delivery_person" name="delivery_person">
+                        <option value="">All delivery staff</option>
                         {% for dp in delivery_persons %}
                         <option value="{{ dp.id }}" {% if selected_person_id|add:"0" == dp.id %}selected{% endif %}>{{ dp.name }}</option>
                         {% endfor %}
@@ -47,11 +47,11 @@
                 </div>
                 <div class="col-md-3">
                     <label for="start_date" class="form-label">Start Date</label>
-                    <input type="date" class="form-control" id="start_date" name="start_date" value="{{ start_date|default:'' }}">
+                    <input type="date" class="form-control" id="start_date" name="start_date" value="{{ start_date }}">
                 </div>
                 <div class="col-md-3">
                     <label for="end_date" class="form-label">End Date</label>
-                    <input type="date" class="form-control" id="end_date" name="end_date" value="{{ end_date|default:'' }}">
+                    <input type="date" class="form-control" id="end_date" name="end_date" value="{{ end_date }}">
                 </div>
                 <div class="col-md-2">
                     <button type="submit" class="btn btn-primary w-100" style="min-height: 42px; border-radius: 10px; font-weight: 600;">
@@ -62,24 +62,38 @@
         </form>
     </div>
 
-    {% if delivery_person and orders != None %}
     <div class="admin-stats">
         <div class="admin-stat-card primary">
-            <i class="fas fa-user stat-icon"></i>
-            <div class="stat-label">Delivery Staff</div>
-            <div class="stat-value" style="font-size:1.1rem;">{{ delivery_person.name }}</div>
+            <i class="fas fa-clipboard-list stat-icon"></i>
+            <div class="stat-label">Delivery Orders</div>
+            <div class="stat-value">{{ order_count }}</div>
+            <div class="small text-muted mt-1">{{ start_date }} – {{ end_date }}</div>
         </div>
         <div class="admin-stat-card success">
-            <i class="fas fa-clipboard-list stat-icon"></i>
-            <div class="stat-label">Orders Found</div>
-            <div class="stat-value">{{ orders|length }}</div>
+            <i class="fas fa-check-circle stat-icon"></i>
+            <div class="stat-label">Completed</div>
+            <div class="stat-value">{{ completed_count }}</div>
         </div>
+        <div class="admin-stat-card info">
+            <i class="fas fa-coins stat-icon"></i>
+            <div class="stat-label">Completed Sales</div>
+            <div class="stat-value">{{ currency_symbol }}{{ total_amount|floatformat:0|intcomma }}</div>
+        </div>
+        {% if delivery_person %}
+        <div class="admin-stat-card warning">
+            <i class="fas fa-user stat-icon"></i>
+            <div class="stat-label">Filtered Rider</div>
+            <div class="stat-value" style="font-size:1.1rem;">{{ delivery_person.name }}</div>
+        </div>
+        {% endif %}
     </div>
 
     <div class="admin-panel">
         <div class="admin-panel-header">
             <h2><i class="fas fa-list me-2 text-primary"></i>Delivery Orders</h2>
-            <span class="text-muted small">{{ delivery_person.name }}</span>
+            <span class="text-muted small">
+                {% if delivery_person %}{{ delivery_person.name }}{% else %}All riders{% endif %}
+            </span>
         </div>
         <div class="admin-panel-body">
             {% if orders %}
@@ -89,6 +103,7 @@
                         <tr>
                             <th>Order No</th>
                             <th>Date</th>
+                            {% if not delivery_person %}<th>Rider</th>{% endif %}
                             <th>Customer</th>
                             <th>Status</th>
                             <th>Amount</th>
@@ -97,8 +112,11 @@
                     <tbody>
                         {% for order in orders %}
                         <tr>
-                            <td><strong>#{{ order.order_number }}</strong></td>
+                            <td><strong>{{ order.reference_number|default:order.order_number }}</strong></td>
                             <td>{{ order.created_at|pkt_datetime }}</td>
+                            {% if not delivery_person %}
+                            <td>{{ order.delivery_person.name|default:"Unassigned" }}</td>
+                            {% endif %}
                             <td>{{ order.customer_name|default:"—" }}</td>
                             <td>
                                 {% if order.order_status == 'Completed' %}
@@ -118,12 +136,11 @@
             {% else %}
             <div class="admin-empty">
                 <i class="fas fa-inbox"></i>
-                <strong>No orders found for this period</strong>
-                <div class="mt-1">Try a different date range or delivery person.</div>
+                <strong>No delivery orders found for this period</strong>
+                <div class="mt-1">Try a different date range{% if delivery_person %} or delivery person{% endif %}.</div>
             </div>
             {% endif %}
         </div>
     </div>
-    {% endif %}
 </div>
 {% endblock %}
