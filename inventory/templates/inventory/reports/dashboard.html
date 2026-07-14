@@ -87,44 +87,20 @@
     <!-- Open Day History Table -->
     <div class="admin-panel mt-4">
         <div class="admin-panel-header d-flex justify-content-between align-items-center">
-            <h2><i class="fas fa-history me-2 text-primary"></i>Inventory History Report</h2>
-            {% if excel_export_available %}
-            <a href="{% url 'inventory:export_inventory_history_excel' %}?start={{ open_day_start|date:'Y-m-d H:i:s' }}&end={{ open_day_end|date:'Y-m-d H:i:s' }}" class="btn btn-sm btn-success">
-                <i class="fas fa-file-excel me-1"></i> Export History
-            </a>
-            {% endif %}
+            <h2><i class="fas fa-history me-2 text-primary"></i>Current Open Day Inventory Report</h2>
+            <div>
+                <a href="{% url 'inventory:inventory_past_history' %}" class="btn btn-sm btn-secondary me-2">
+                    <i class="fas fa-list me-1"></i> View Past History
+                </a>
+                <a href="{% url 'inventory:print_inventory_history' %}?start={{ open_day_start|date:'Y-m-d H:i:s' }}&end={{ open_day_end|date:'Y-m-d H:i:s' }}" class="btn btn-sm btn-dark" target="_blank">
+                    <i class="fas fa-print me-1"></i> Print
+                </a>
+            </div>
         </div>
         <div class="admin-panel-body">
-            <form method="get" class="row g-3 px-3 pt-3 mb-3 align-items-end" id="historyFilterForm">
-                <div class="col-md-3">
-                    <label class="form-label" for="historyRange">Period</label>
-                    <select name="history_range" id="historyRange" class="form-select" onchange="toggleHistoryDates()">
-                        <option value="open_day" {% if history_range == 'open_day' %}selected{% endif %}>Current Open Day</option>
-                        <option value="last_day" {% if history_range == 'last_day' %}selected{% endif %}>Last Day</option>
-                        <option value="7days" {% if history_range == '7days' %}selected{% endif %}>Last 7 Days</option>
-                        <option value="30days" {% if history_range == '30days' %}selected{% endif %}>Last 30 Days</option>
-                        <option value="custom" {% if history_range == 'custom' %}selected{% endif %}>Custom Range</option>
-                    </select>
-                </div>
-                
-                <div class="col-md-3 history-custom-date" style="{% if history_range != 'custom' %}display: none;{% endif %}">
-                    <label class="form-label" for="hist_start">Start Date</label>
-                    <input type="date" name="hist_start" id="hist_start" class="form-control" value="{{ hist_start }}">
-                </div>
-                
-                <div class="col-md-3 history-custom-date" style="{% if history_range != 'custom' %}display: none;{% endif %}">
-                    <label class="form-label" for="hist_end">End Date</label>
-                    <input type="date" name="hist_end" id="hist_end" class="form-control" value="{{ hist_end }}">
-                </div>
-                
-                <div class="col-md-3">
-                    <button type="submit" class="btn btn-primary w-100">
-                        <i class="fas fa-filter me-1"></i> Apply Filter
-                    </button>
-                </div>
-            </form>
+            
             <div class="mb-3 text-muted small px-3">
-                Showing data for: <strong>{{ open_day_start|date:"M d, Y H:i" }}</strong> to <strong>{{ open_day_end|date:"M d, Y H:i" }}</strong>
+                Showing open day data for: <strong>{{ open_day_start|date:"M d, Y H:i" }}</strong> to <strong>{{ open_day_end|date:"M d, Y H:i" }}</strong>
             </div>
             {% if history_data %}
             <div class="focus-table-wrap admin-table-wrap">
@@ -138,6 +114,7 @@
                             <th>Total</th>
                             <th>Usage</th>
                             <th>Closed</th>
+                            <th>Note</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -150,6 +127,7 @@
                             <td class="fw-bold">{{ row.total|floatformat:2 }} {{ row.unit }}</td>
                             <td class="text-danger">{{ row.usage|floatformat:2 }} {{ row.unit }}</td>
                             <td class="fw-bold text-primary">{{ row.closed|floatformat:2 }} {{ row.unit }}</td>
+                            <td></td>
                         </tr>
                         {% endfor %}
                     </tbody>
@@ -167,21 +145,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script>
-    function toggleHistoryDates() {
-        var range = document.getElementById('historyRange').value;
-        var customFields = document.querySelectorAll('.history-custom-date');
-        
-        if (range === 'custom') {
-            customFields.forEach(function(el) {
-                el.style.display = 'block';
-            });
-        } else {
-            customFields.forEach(function(el) {
-                el.style.display = 'none';
-            });
-            document.getElementById('historyFilterForm').submit();
-        }
-    }
-</script>
+
 {% endblock %}

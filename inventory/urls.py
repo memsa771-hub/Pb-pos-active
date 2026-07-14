@@ -30,7 +30,8 @@ urlpatterns = [
     path('reports/', views.reports_dashboard, name='reports_dashboard'),
     path('reports/purchases/', views.purchase_report, name='purchase_report'),
     path('reports/export/stock/', views.export_inventory_excel, name='export_inventory_excel'),
-    path('reports/export/history/', views.export_inventory_history_excel, name='export_inventory_history_excel'),
+    path('reports/history/print/', views.print_inventory_history, name='print_inventory_history'),
+    path('reports/history/past/', views.inventory_past_history, name='inventory_past_history'),
     # ---------------- SUPPLIERS ---------------- #
     path('suppliers/', views.supplier_list, name='supplier_list'),
     path('suppliers/add/', views.supplier_create, name='supplier_create'),
